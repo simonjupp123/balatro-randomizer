@@ -76,6 +76,21 @@ local function roll_values(card, st, n)
 	if type(ab.extra_disp) == "number" and type(ab.extra) == "number" and type(cfg.extra) == "number" and cfg.extra > 0 then
 		ab.extra_disp = RND.round_dp((cfg.extra_disp or ab.extra_disp) * ab.extra / cfg.extra, 2)
 	end
+	-- Planets: this copy's own level-up amounts, rolled from the vanilla hand definition
+	-- (not the run's rolled value, so the two don't compound). Applied while the card is
+	-- used or its tooltip is drawn; other level-ups (Space Joker, Black Hole) keep the run's.
+	if center.set == "Planet" and type(cfg.hand_type) == "string" then
+		local def = SMODS.PokerHands and SMODS.PokerHands[cfg.hand_type]
+		local gh = G.GAME and G.GAME.hands and G.GAME.hands[cfg.hand_type]
+		if gh then
+			local p = { hand = cfg.hand_type }
+			for _, f in ipairs({ "l_chips", "l_mult" }) do
+				local base = (def and tonumber(def[f])) or RND.tonum(gh[f])
+				if type(base) == "number" and base > 0 then p[f] = RND.apply_rule(st, "num", base, prefix .. f) end
+			end
+			ab.rnd_planet = p
+		end
+	end
 	-- Vanilla points ability.consumeable at the shared center config: give this card its own copy.
 	if center.consumeable then
 		local t = {}
@@ -112,6 +127,32 @@ function RND.roll_card(card)
 		card.ability.rnd.cost = RND.factor(st, "cost|" .. center.key .. "|" .. n, RND.bounds(st, "price"))
 		card:set_cost()
 	end
+end
+
+---------------------------------------------------------------------------
+-- Planets: swap this copy's level-up amounts into the hand while it's used or shown
+---------------------------------------------------------------------------
+local function with_planet_values(card, fn, ...)
+	local p = card and card.ability and card.ability.rnd_planet
+	local gh = p and G.GAME and G.GAME.hands and G.GAME.hands[p.hand]
+	if not gh then return fn(...) end
+	local old_c, old_m = gh.l_chips, gh.l_mult
+	if p.l_chips then gh.l_chips = RND.like(old_c, p.l_chips) end
+	if p.l_mult then gh.l_mult = RND.like(old_m, p.l_mult) end
+	local res = { pcall(fn, ...) }
+	gh.l_chips, gh.l_mult = old_c, old_m
+	if not res[1] then error(res[2], 0) end
+	return unpack(res, 2, table.maxn(res))
+end
+
+local use_consumeable_ref = Card.use_consumeable
+function Card:use_consumeable(area, copier)
+	return with_planet_values(self, use_consumeable_ref, self, area, copier)
+end
+
+local ability_table_ref = Card.generate_UIBox_ability_table
+function Card:generate_UIBox_ability_table(vars_only)
+	return with_planet_values(self, ability_table_ref, self, vars_only)
 end
 
 ---------------------------------------------------------------------------

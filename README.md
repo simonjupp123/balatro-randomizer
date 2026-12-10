@@ -20,6 +20,8 @@ standalone: no decks or jokers, no Talisman requirement, and every value stays b
 **Per copy** (rolled when the card appears, fixed once you own it):
 - Every joker's numbers. Skip a +1 Drunkard and a later copy may be +2
 - Tarot, Planet and Spectral values, voucher values, tag values, and all prices
+- Planet level-ups: each planet card rolls its own +chips/+mult (shown on hover). Other
+  level-ups (Space Joker, Burnt Joker, Black Hole, Orbit tag) use the run's per-level values.
 - Enhancements (Bonus, Mult, Glass, Steel, Gold, Lucky, Stone) and editions (Foil, Holo, Polychrome):
   each card rolls its own value when it gains one, so two Steel cards can be X1.3 and X2.4.
   Copies of a card keep its values.

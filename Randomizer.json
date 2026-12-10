@@ -1,0 +1,17 @@
+{
+	"id": "Randomizer",
+	"name": "Randomizer",
+	"display_name": "Randomizer",
+	"author": ["simon"],
+	"description": "Replaces Balatro's fixed numbers (hand chips/mult, hands, discards, money, blind sizes, joker values, prices...) with bell-curve random values. Bounds are configurable; seed-synced mode keeps PvP opponents on identical rolls.",
+	"prefix": "rnd",
+	"main_file": "main.lua",
+	"priority": 0,
+	"badge_colour": "8E44AD",
+	"badge_text_colour": "FFFFFF",
+	"version": "0.1.0",
+	"dependencies": [
+		"Steamodded (>=1.0.0~BETA-1221a)"
+	],
+	"conflicts": []
+}

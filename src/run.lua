@@ -6,21 +6,32 @@ local round, clamp, round_dp, tonum, like = RND.round, RND.clamp, RND.round_dp, 
 --- Whole-number resource roll with hard safety limits (never fractional; see PvP 0.5 hand-size bug).
 --- `tight`: for large bases (hand size 8) where each step is a small fraction of the base,
 --- squeeze the band to 0.75x-1.5x so the result still centres on vanilla +/- 1-2.
+function RND.resource_bounds(st, tight)
+	local lo, hi = RND.bounds(st, "res")
+	if tight then lo, hi = math.max(lo, 0.75), math.min(hi, 1.5) end
+	return lo, hi
+end
+
+--- Resource result for a factor f. A challenge may start below the floor (e.g. 1 hand);
+--- never push it lower.
+function RND.resource_value(base, f, lo_floor, hi_cap)
+	return clamp(round(base * f), math.min(lo_floor, base), math.max(hi_cap, base))
+end
+
+function RND.money_value(base, f, min_v)
+	return math.max(min_v or 0.1, round_dp(base * f, 2))
+end
+
 local function roll_resource(st, key, base, lo_floor, hi_cap, tight)
 	base = tonum(base) or 0
 	if base <= 0 then return base end
-	local lo, hi = RND.bounds(st, "res")
-	if tight then lo, hi = math.max(lo, 0.75), math.min(hi, 1.5) end
-	local v = round(base * RND.factor(st, "run|" .. key, lo, hi))
-	-- A challenge may start below the floor (e.g. 1 hand); never push it lower.
-	return clamp(v, math.min(lo_floor, base), math.max(hi_cap, base))
+	return RND.resource_value(base, RND.factor(st, "run|" .. key, RND.resource_bounds(st, tight)), lo_floor, hi_cap)
 end
 
 local function roll_money(st, key, base, min_v)
 	base = tonum(base) or 0
 	if base <= 0 then return base end
-	local lo, hi = RND.bounds(st, "val")
-	return math.max(min_v or 0.1, round_dp(base * RND.factor(st, "run|" .. key, lo, hi), 2))
+	return RND.money_value(base, RND.factor(st, "run|" .. key, RND.bounds(st, "val")), min_v)
 end
 
 ---------------------------------------------------------------------------
@@ -120,7 +131,10 @@ end
 function RND.reroll_start(st, base)
 	base = tonum(base) or 0
 	if base <= 0 then return base end
-	local f = RND.factor(st, "shop|reroll_cost|" .. shop_key(), RND.bounds(st, "price"))
+	return RND.reroll_value(base, RND.factor(st, "shop|reroll_cost|" .. shop_key(), RND.bounds(st, "price")))
+end
+
+function RND.reroll_value(base, f)
 	return math.max(1, round_dp(base * f, 2))
 end
 
@@ -174,6 +188,10 @@ function get_blind_amount(ante)
 	if not (st and st.s.cat_blinds) then return amt end
 	local f = RND.factor(st, "blind|ante|" .. tostring(ante), RND.bounds(st, "blind"))
 	if type(amt) ~= "number" then return amt * f end -- Talisman big number
+	return RND.blind_value(amt, f)
+end
+
+function RND.blind_value(amt, f)
 	local v = amt * f
 	if v >= 100 then
 		local p = 10 ^ (math.floor(math.log10(v)) - 1) -- keep 2 significant figures, like vanilla

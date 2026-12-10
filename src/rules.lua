@@ -88,9 +88,14 @@ RND.TAG_RULES = {
 function RND.apply_rule(st, rule, base, key)
 	if type(base) ~= "number" or base ~= base or not rule or rule == "skip" then return base end
 	if base <= 0 then return base end
+	return RND.rule_value(rule, base, RND.factor(st, key, RND.bounds(st, "val")))
+end
 
-	local lo, hi = RND.bounds(st, "val")
-	local f = RND.factor(st, key, lo, hi)
+--- A rule's result for a given factor f (also used by the settings preview).
+--- Every rule is non-decreasing in f, so the bounds' endpoints give the min and max.
+function RND.rule_value(rule, base, f)
+	if type(base) ~= "number" or base ~= base or not rule or rule == "skip" then return base end
+	if base <= 0 then return base end
 	local round, clamp = RND.round, RND.clamp
 
 	if rule == "xmult" then

@@ -168,11 +168,16 @@ end
 --- Curve width for a pair of bounds: the "Curve width" setting, but never wider than
 --- half the log-distance to the nearer bound. That keeps ~95% of rolls inside the bounds
 --- instead of piling up on them (narrow ranges like 0.5x-2x would otherwise clamp ~40%).
-local function sigma_for(st, lo, hi)
+function RND.sigma(st, lo, hi)
 	local dl, dh = -math.log(lo), math.log(hi)
 	local edge
 	if dl > 0 and dh > 0 then edge = math.min(dl, dh) else edge = math.max(dl, dh, 0) end
 	return math.min(st.s.spread, edge / 2)
+end
+
+--- Factor at a given point z of the bell curve (z = 0 is vanilla; +/-1.645 brackets 90%).
+function RND.z_factor(st, z, lo, hi)
+	return RND.clamp(math.exp(z * RND.sigma(st, lo, hi)), lo, hi)
 end
 
 --- Log-normal factor centred on 1x, clamped to [lo, hi].
@@ -180,7 +185,7 @@ function RND.factor(st, key, lo, hi)
 	local u1, u2 = uniforms(st, key)
 	if u1 < 1e-12 then u1 = 1e-12 end
 	local z = math.sqrt(-2 * math.log(u1)) * math.cos(2 * math.pi * u2)
-	return RND.clamp(math.exp(z * sigma_for(st, lo, hi)), lo, hi)
+	return RND.z_factor(st, z, lo, hi)
 end
 
 function RND.bounds(st, kind)

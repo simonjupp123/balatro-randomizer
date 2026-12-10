@@ -25,7 +25,7 @@ RND.PREVIEW = {
 	{ label = "Flush chips", base = 35, kind = "val", fmt = fmt_num, fn = function(b, f) return RND.rule_value("num", b, f) end },
 	{ label = "Starting money", base = 4, kind = "val", fmt = fmt_money, fn = function(b, f) return RND.money_value(b, f, 0.1) end },
 	{ label = "Ante 1 blind", base = 300, kind = "blind", fmt = fmt_num, fn = function(b, f) return RND.blind_value(b, f) end },
-	{ label = "Hands", base = 4, kind = "res", fmt = fmt_num, fn = function(b, f) return RND.resource_value(b, f, 1, 10) end },
+	{ label = "Hands / round", base = 4, kind = "res", fmt = fmt_num, fn = function(b, f) return RND.resource_value(b, f, 1, 10) end },
 	{ label = "Hand size", base = 8, kind = "res_tight", fmt = fmt_num, fn = function(b, f) return RND.resource_value(b, f, 5, 15) end },
 	{ label = "Reroll", base = 5, kind = "price", fmt = fmt_money, fn = function(b, f) return RND.reroll_value(b, f) end },
 }
@@ -121,8 +121,8 @@ local SLIDER_TIPS = {
 	spread = { "How often rolls land far from vanilla.", "Never changes the min/max limits.", "Capped to fit them: widen Value min/max", "to use the full width." },
 	blind_min = { "Smallest score requirement multiplier.", "One roll per ante." },
 	blind_max = { "Largest score requirement multiplier.", "One roll per ante." },
-	res_min = { "Hands, discards, hand size and slots.", "Always whole numbers; hands >= 1,", "hand size 5-15." },
-	res_max = { "Hands, discards, hand size and slots.", "Always whole numbers; hands >= 1,", "hand size 5-15." },
+	res_min = { "Hands and discards (each round), hand size,", "slots and deck bonuses. Always whole", "numbers; hands >= 1, hand size 5-15." },
+	res_max = { "Hands and discards (each round), hand size,", "slots and deck bonuses. Always whole", "numbers; hands >= 1, hand size 5-15." },
 }
 
 local function slider(s)

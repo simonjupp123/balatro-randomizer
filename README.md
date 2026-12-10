@@ -8,11 +8,17 @@ standalone: no decks or jokers, no Talisman requirement, and every value stays b
 
 **Once per run** (locked when the run starts):
 - Poker hands: base chips and mult, and the chips/mult added per level
-- Hands, discards, hand size, joker slots, consumable slots (always whole numbers)
+- Deck bonuses and penalties: Red +1 discard, Blue +1 hand, Black/Painted/Nebula slots and hand size
+  (size rolled, sign kept, at most +2 beyond vanilla), Yellow's $10, Plasma's blind scaling, Ghost's spectral rate
+- Hand size, joker slots, consumable slots (always whole numbers)
 - Starting money, interest amount and cap, $ per leftover hand, blind rewards
 - Blind score requirement (one factor per ante, 0.5x-2x by default)
 - Shop card and booster slots
 - Card rank chips
+
+**Per round** (every blind, same for both PvP players):
+- Hands and discards, rolled from the deck's starting value. Bonuses from jokers and vouchers
+  (Drunkard, Grabber, Burglar...) still add on top.
 
 **Per shop:**
 - Reroll starting price and how much each reroll adds (vouchers, the D6 tag and Chaos the Clown still apply)

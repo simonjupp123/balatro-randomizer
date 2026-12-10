@@ -1,5 +1,5 @@
--- run.lua: values rolled once per run (poker hands, hands/discards/slots, money, blinds,
--- shop slots) plus per-shop reroll prices.
+-- run.lua: values rolled once per run (poker hands, deck bonuses, hand size/slots, money,
+-- blinds, shop slots), per round (hands, discards) and per shop (reroll prices).
 
 local round, clamp, round_dp, tonum, like = RND.round, RND.clamp, RND.round_dp, RND.tonum, RND.like
 
@@ -54,17 +54,92 @@ end
 ---------------------------------------------------------------------------
 -- Hands / discards / hand size / slots
 ---------------------------------------------------------------------------
+---------------------------------------------------------------------------
+-- Deck bonuses (once per seed). The deck has already applied its vanilla numbers by
+-- the time the seed exists, so apply the difference between rolled and vanilla.
+---------------------------------------------------------------------------
+
+--- Whole-number deck bonus or penalty: the size is rolled, the sign is kept (+1 -> +1..+3).
+function RND.deck_value(v, f)
+	local a = math.abs(v)
+	return (v < 0 and -1 or 1) * clamp(round(a * f), 1, a + 2)
+end
+
+local function randomize_deck(st)
+	local g = G.GAME
+	local back = g.selected_back
+	local eff = back and back.effect
+	local center, cfg = eff and eff.center, eff and eff.config
+	if not (center and center.key and type(cfg) == "table") then return end
+	if center.original_mod and not st.s.modded then return end
+	local s, sp, rr = st.s, g.starting_params, g.round_resets
+	st.deck = {} -- rolled deck numbers, for reference
+	local function f(field, kind) return RND.factor(st, "deck|" .. center.key .. "|" .. field, RND.bounds(st, kind or "res")) end
+	local function int_delta(field, floor_total, total)
+		local v = cfg[field]
+		if type(v) ~= "number" or v == 0 or v ~= math.floor(v) then return 0 end
+		-- Small whole numbers barely move on the narrow resource range (+1 stays +1 ~90% of
+		-- the time), so the bonus size uses the Value range; the +2 cap keeps it sane.
+		local nv = RND.deck_value(v, f(field, "val"))
+		local d = nv - v
+		st.deck[field] = nv
+		if total and total + d < floor_total then d = floor_total - total end
+		return d
+	end
+
+	if s.cat_resources then
+		local d = int_delta("hands", 1, sp.hands)
+		sp.hands, rr.hands = sp.hands + d, rr.hands + d
+		d = int_delta("discards", 0, sp.discards)
+		sp.discards, rr.discards = sp.discards + d, rr.discards + d
+		d = int_delta("hand_size", 1, sp.hand_size)
+		if d ~= 0 then sp.hand_size = sp.hand_size + d; if G.hand then G.hand:change_size(d) end end
+		d = int_delta("joker_slot", 1, sp.joker_slots)
+		if d ~= 0 then sp.joker_slots = sp.joker_slots + d; if G.jokers then G.jokers:change_size(d) end end
+		d = int_delta("consumable_slot", 0, sp.consumable_slots)
+		if d ~= 0 then sp.consumable_slots = sp.consumable_slots + d; if G.consumeables then G.consumeables:change_size(d) end end
+	end
+	if s.cat_economy and type(cfg.dollars) == "number" and cfg.dollars > 0 then
+		st.deck.dollars = RND.money_value(cfg.dollars, f("dollars"), 1)
+		local d = st.deck.dollars - cfg.dollars
+		sp.dollars = (sp.dollars or 0) + d
+		g.dollars = like(g.dollars, (tonum(g.dollars) or 0) + d)
+	end
+	if s.cat_blinds and type(cfg.ante_scaling) == "number" and cfg.ante_scaling > 1 then
+		-- Plasma's X2 blind growth: scale only the part above X1, like X mult.
+		sp.ante_scaling = round_dp(1 + (cfg.ante_scaling - 1) * f("ante_scaling", "blind"), 2)
+	end
+	if s.cat_shop and type(cfg.spectral_rate) == "number" and cfg.spectral_rate > 0 then
+		g.spectral_rate = round_dp(cfg.spectral_rate * f("spectral_rate"), 2)
+	end
+end
+
+---------------------------------------------------------------------------
+-- Hands and discards: rolled fresh each round from the deck's starting value. Only our
+-- own delta is ever added to round_resets, so Drunkard, Grabber, vouchers etc. still
+-- stack on top and remove cleanly.
+---------------------------------------------------------------------------
+function RND.roll_round()
+	local st = RND.state()
+	local base = st and st.round_base
+	if not (base and st.s.cat_resources) then return end
+	local g = G.GAME
+	local rr = g.round_resets
+	local id = "a" .. tostring(rr.ante) .. "|" .. tostring(g.blind_on_deck or "Small")
+	for _, k in ipairs({ "hands", "discards" }) do
+		local v = roll_resource(st, "round|" .. id .. "|" .. k, base[k], k == "hands" and 1 or 0, 10)
+		rr[k] = rr[k] + (v - st.round_cur[k])
+		st.round_cur[k] = v
+	end
+end
+
 local function randomize_resources(st)
 	local sp = G.GAME.starting_params
 	local rr = G.GAME.round_resets
 
-	local hands = roll_resource(st, "hands", sp.hands, 1, 10)
-	rr.hands = rr.hands + (hands - sp.hands)
-	sp.hands = hands
-
-	local discards = roll_resource(st, "discards", sp.discards, 0, 10)
-	rr.discards = rr.discards + (discards - sp.discards)
-	sp.discards = discards
+	st.round_base = { hands = sp.hands, discards = sp.discards }
+	st.round_cur = { hands = sp.hands, discards = sp.discards }
+	RND.roll_round() -- first blind's values, so the blind-select screen already shows them
 
 	local hand_size = roll_resource(st, "hand_size", sp.hand_size, 5, 15, true)
 	if G.hand and hand_size ~= sp.hand_size then G.hand:change_size(hand_size - sp.hand_size) end
@@ -153,7 +228,12 @@ function Game:start_run(args)
 		if st then
 			local s = st.s
 			if s.cat_hands then randomize_hands(st) end
+			randomize_deck(st)
 			if s.cat_resources then randomize_resources(st) end
+			-- Vanilla copied these into the HUD counters before our rolls: refresh them.
+			local cr = G.GAME.current_round
+			cr.hands_left = G.GAME.round_resets.hands
+			cr.discards_left = G.GAME.round_resets.discards
 			if s.cat_economy then randomize_economy(st) end
 			if s.cat_shop then randomize_shop(st) end
 			G.E_MANAGER:add_event(Event({
@@ -227,6 +307,13 @@ function create_UIBox_blind_choice(blind_type, run_info)
 	proto.dollars = old
 	if not ok then error(ret, 0) end
 	return ret
+end
+
+-- Hands/discards for the round about to start (keyed by ante + blind, synced in PvP).
+local new_round_ref = new_round
+function new_round(...)
+	RND.roll_round()
+	return new_round_ref(...)
 end
 
 -- Reroll cost: fresh starting price and step for each shop (vanilla $5 + $1 per reroll).

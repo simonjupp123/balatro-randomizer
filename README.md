@@ -11,12 +11,18 @@ standalone: no decks or jokers, no Talisman requirement, and every value stays b
 - Hands, discards, hand size, joker slots, consumable slots (always whole numbers)
 - Starting money, interest amount and cap, $ per leftover hand, blind rewards
 - Blind score requirement (one factor per ante, 0.5x-2x by default)
-- Reroll cost and its step; shop card and booster slots
-- Card rank chips, enhancements (Bonus, Mult, Glass, Steel, Gold, Lucky, Stone), editions (Foil, Holo, Polychrome)
+- Shop card and booster slots
+- Card rank chips
+
+**Per shop:**
+- Reroll starting price and how much each reroll adds (vouchers, the D6 tag and Chaos the Clown still apply)
 
 **Per copy** (rolled when the card appears, fixed once you own it):
 - Every joker's numbers. Skip a +1 Drunkard and a later copy may be +2
 - Tarot, Planet and Spectral values, voucher values, tag values, and all prices
+- Enhancements (Bonus, Mult, Glass, Steel, Gold, Lucky, Stone) and editions (Foil, Holo, Polychrome):
+  each card rolls its own value when it gains one, so two Steel cards can be X1.3 and X2.4.
+  Copies of a card keep its values.
 
 ## Guardrails
 - Hands, discards, hand size and slots are whole numbers. Hands >= 1, hand size >= 5.

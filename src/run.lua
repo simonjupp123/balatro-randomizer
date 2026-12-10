@@ -1,4 +1,5 @@
--- run.lua: values rolled once per run (poker hands, hands/discards/slots, money, blinds, shop).
+-- run.lua: values rolled once per run (poker hands, hands/discards/slots, money, blinds,
+-- shop slots) plus per-shop reroll prices.
 
 local round, clamp, round_dp, tonum, like = RND.round, RND.clamp, RND.round_dp, RND.tonum, RND.like
 
@@ -100,11 +101,7 @@ end
 ---------------------------------------------------------------------------
 local function randomize_shop(st)
 	local g = G.GAME
-	local reroll = roll_money(st, "reroll_cost", g.base_reroll_cost or 5, 1)
-	g.base_reroll_cost = reroll
-	g.round_resets.reroll_cost = reroll
-	g.current_round.reroll_cost = reroll
-
+	-- Reroll prices are rolled per shop in calculate_reroll_cost, not here.
 	if g.shop and g.shop.joker_max then
 		g.shop.joker_max = roll_resource(st, "shop_slots", g.shop.joker_max, 1, 4)
 	end
@@ -113,8 +110,22 @@ local function randomize_shop(st)
 	end
 end
 
+-- Per-shop reroll pricing, keyed by round number so both PvP players get the same shop.
+local function shop_key()
+	return "r" .. tostring(G.GAME and G.GAME.round or 0)
+end
+
+--- Starting reroll price for this shop: the vanilla base (after vouchers) times a
+--- fresh factor from the price bounds. A base of 0 (free-reroll tag) stays 0.
+function RND.reroll_start(st, base)
+	base = tonum(base) or 0
+	if base <= 0 then return base end
+	local f = RND.factor(st, "shop|reroll_cost|" .. shop_key(), RND.bounds(st, "price"))
+	return math.max(1, round_dp(base * f, 2))
+end
+
 function RND.reroll_step(st)
-	return roll_money(st, "reroll_step", 1, 0.25)
+	return roll_money(st, "reroll_step|" .. shop_key(), 1, 0.25)
 end
 
 ---------------------------------------------------------------------------
@@ -200,14 +211,14 @@ function create_UIBox_blind_choice(blind_type, run_info)
 	return ret
 end
 
--- Reroll cost step (vanilla +$1 per reroll).
+-- Reroll cost: fresh starting price and step for each shop (vanilla $5 + $1 per reroll).
 local reroll_ref = calculate_reroll_cost
 function calculate_reroll_cost(skip_increment)
 	local ret = reroll_ref(skip_increment)
 	local st = RND.state()
 	local cr = G.GAME.current_round
 	if st and st.s.cat_shop and (cr.free_rerolls or 0) <= 0 then
-		local base = G.GAME.round_resets.temp_reroll_cost or G.GAME.round_resets.reroll_cost
+		local base = RND.reroll_start(st, G.GAME.round_resets.temp_reroll_cost or G.GAME.round_resets.reroll_cost)
 		cr.reroll_cost = math.max(0, round_dp(base + (cr.reroll_cost_increase or 0) * RND.reroll_step(st), 2))
 	end
 	return ret

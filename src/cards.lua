@@ -1,5 +1,5 @@
 -- cards.lua: per-copy rolls (jokers, consumables, vouchers, tags, prices) and
--- per-run card modifiers (rank chips, enhancements, editions).
+-- per-run rank chips, and per-card enhancement and edition rolls.
 --
 -- Rolled values live on the card (card.ability / tag.ability), so they are saved with
 -- the run, survive copying (Invisible Joker, Ankh) and never change once you own them.
@@ -160,7 +160,7 @@ function Card:set_cost()
 end
 
 ---------------------------------------------------------------------------
--- Enhancements (per run, per enhancement type)
+-- Enhancements (per card: rolled each time a card gains an enhancement)
 ---------------------------------------------------------------------------
 local ENH_FIELDS = {
 	{ "bonus", "num" }, { "mult", "num" }, { "h_mult", "num" }, { "h_chips", "num" },
@@ -174,11 +174,13 @@ local function apply_enhancement(card)
 	local center = card.config.center
 	if not allowed(st, center) then return end
 	local ab, cfg = card.ability, center.config or {}
+	-- "The Nth Steel card made this run" gives both PvP players the same sequence of rolls.
+	local id = "enh|" .. center.key .. "|" .. RND.next_index(st, "enh|" .. center.key)
 	for _, fr in ipairs(ENH_FIELDS) do
 		local f, rule = fr[1], fr[2]
 		local base = f == "x_mult" and (cfg.Xmult or cfg.x_mult) or cfg[f]
 		if type(base) == "number" and base > 0 then
-			local v = RND.apply_rule(st, rule, base, "enh|" .. center.key .. "|" .. f)
+			local v = RND.apply_rule(st, rule, base, id .. "|" .. f)
 			if f == "bonus" then
 				-- bonus is additive with perma bonuses; track our delta so set_ability can undo it.
 				local delta = v - base
@@ -191,7 +193,7 @@ local function apply_enhancement(card)
 		end
 	end
 	if center.key == "m_glass" and type(cfg.extra) == "number" then
-		ab.extra = RND.apply_rule(st, "odds", cfg.extra, "enh|m_glass|extra")
+		ab.extra = RND.apply_rule(st, "odds", cfg.extra, id .. "|extra")
 	end
 end
 
@@ -209,7 +211,7 @@ function Card:set_ability(center, initial, delay_sprites)
 end
 
 ---------------------------------------------------------------------------
--- Editions (per run, per edition type)
+-- Editions (per card: rolled each time a card gains an edition)
 ---------------------------------------------------------------------------
 local EDITION_RULES = { chips = "num", mult = "num", x_mult = "xmult", x_chips = "xmult" }
 
@@ -217,16 +219,28 @@ local set_edition_ref = Card.set_edition
 function Card:set_edition(edition, immediate, silent, delay)
 	local ret = set_edition_ref(self, edition, immediate, silent, delay)
 	local ed = self.edition
-	local st = ed and ed.key and RND.state()
+	if not (ed and ed.key) then return ret end
+	-- copy_card passes the source card's edition table: keep its rolled values so
+	-- copies (DNA, Cryptid, Invisible Joker...) match the original.
+	if type(edition) == "table" and edition ~= ed and edition.key == ed.key and edition.rnd_n then
+		for f in pairs(EDITION_RULES) do
+			if type(edition[f]) == "number" and type(ed[f]) == "number" then ed[f] = edition[f] end
+		end
+		ed.rnd_n = edition.rnd_n
+		return ret
+	end
+	local st = RND.state()
 	local proto = st and G.P_CENTERS[ed.key]
 	if st and st.s.cat_playing_cards and proto and allowed(st, proto) then
 		local cfg = proto.config or {}
+		local n = RND.next_index(st, "ed|" .. ed.key)
 		for f, rule in pairs(EDITION_RULES) do
 			local base = cfg[f]
 			if type(base) == "number" and base > 0 and type(ed[f]) == "number" then
-				ed[f] = RND.apply_rule(st, rule, base, "ed|" .. ed.key .. "|" .. f)
+				ed[f] = RND.apply_rule(st, rule, base, "ed|" .. ed.key .. "|" .. n .. "|" .. f)
 			end
 		end
+		ed.rnd_n = n
 	end
 	return ret
 end
